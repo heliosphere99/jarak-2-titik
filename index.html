@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator Perpindahan Vektor</title>
+    
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet JS & CSS for Interactive Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Leaflet Polyline Decorator for arrows and markers -->
+    <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+
+    <!-- html2canvas for downloading map as image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        /* Custom font and minor style adjustments */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Ensure map is properly sized */
+        #map {
+            height: 450px;
+            width: 100%;
+            border-radius: 0.5rem;
+            z-index: 10;
+        }
+        /* Style for Leaflet popups */
+        .leaflet-popup-content-wrapper {
+            background-color: #2d3748; /* bg-gray-700 */
+            color: #ffffff;
+            border-radius: 0.5rem;
+        }
+        .leaflet-popup-tip {
+            background-color: #2d3748;
+        }
+        /* Custom style for distance markers on the line */
+        .distance-label {
+            background: rgba(255, 255, 255, 0.8);
+            color: #333;
+            padding: 2px 6px;
+            border-radius: 10px;
+            border: 1px solid #555;
+            font-size: 11px;
+            font-weight: bold;
+            white-space: nowrap;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white antialiased">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-4xl">
+        <div class="bg-slate-800 p-6 sm:p-8 rounded-xl shadow-2xl space-y-6">
+            
+            <!-- Header Section -->
+            <div class="text-center">
+                <h1 class="text-3xl sm:text-4xl font-bold text-cyan-400">Kalkulator Perpindahan Vektor</h1>
+                <p class="text-slate-400 mt-2">Masukkan koordinat untuk menghitung dan memvisualisasikan perpindahan.</p>
+            </div>
+
+            <!-- Input Section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Position 1 -->
+                <div class="bg-slate-700 p-4 rounded-lg space-y-3">
+                    <h3 class="text-xl font-semibold text-center">Posisi Awal (Titik 1)</h3>
+                    <div>
+                        <label for="lat1" class="block text-sm font-medium text-slate-300">Lintang (Latitude)</label>
+                        <input type="number" id="lat1" step="any" class="mt-1 block w-full bg-slate-800 border border-slate-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500" placeholder="-6.914744">
+                    </div>
+                    <div>
+                        <label for="lon1" class="block text-sm font-medium text-slate-300">Bujur (Longitude)</label>
+                        <input type="number" id="lon1" step="any" class="mt-1 block w-full bg-slate-800 border border-slate-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500" placeholder="107.609810">
+                    </div>
+                </div>
+                <!-- Position 2 -->
+                <div class="bg-slate-700 p-4 rounded-lg space-y-3">
+                    <h3 class="text-xl font-semibold text-center">Posisi Akhir (Titik 2)</h3>
+                    <div>
+                        <label for="lat2" class="block text-sm font-medium text-slate-300">Lintang (Latitude)</label>
+                        <input type="number" id="lat2" step="any" class="mt-1 block w-full bg-slate-800 border border-slate-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500" placeholder="-6.902462">
+                    </div>
+                    <div>
+                        <label for="lon2" class="block text-sm font-medium text-slate-300">Bujur (Longitude)</label>
+                        <input type="number" id="lon2" step="any" class="mt-1 block w-full bg-slate-800 border border-slate-600 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500" placeholder="107.618813">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <div class="text-center">
+                <button id="calculateBtn" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:scale-105 disabled:bg-slate-600 disabled:cursor-not-allowed">
+                    Hitung & Gambar Vektor
+                </button>
+            </div>
+
+            <!-- Results and Map Section -->
+            <div id="resultsContainer" class="hidden space-y-6">
+                <!-- Calculation Results -->
+                <div class="bg-slate-700 p-5 rounded-lg">
+                    <h3 class="text-2xl font-bold text-center mb-4 text-cyan-400">Hasil Perhitungan</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                        <div>
+                            <p class="text-slate-400 text-sm">Perpindahan Sumbu-X (Timur/Barat)</p>
+                            <p class="text-2xl font-mono font-bold"><span id="resultX">0</span> m</p>
+                        </div>
+                        <div>
+                            <p class="text-slate-400 text-sm">Perpindahan Sumbu-Y (Utara/Selatan)</p>
+                            <p class="text-2xl font-mono font-bold"><span id="resultY">0</span> m</p>
+                        </div>
+                        <div>
+                            <p class="text-slate-400 text-sm">Total Perpindahan (Jarak Lurus)</p>
+                            <p class="text-2xl font-mono font-bold"><span id="resultTotal">0</span> m</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map -->
+                <div id="map-wrapper" class="bg-slate-700 p-2 rounded-lg">
+                     <div id="map"></div>
+                </div>
+
+                <!-- Download Button -->
+                <div class="text-center">
+                    <button id="downloadBtn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+                        Unduh Peta (JPG)
+                    </button>
+                </div>
+            </div>
+             <div id="error-message" class="text-red-400 text-center hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Element References ---
+        const lat1Input = document.getElementById('lat1');
+        const lon1Input = document.getElementById('lon1');
+        const lat2Input = document.getElementById('lat2');
+        const lon2Input = document.getElementById('lon2');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const errorMessage = document.getElementById('error-message');
+
+        const resultX = document.getElementById('resultX');
+        const resultY = document.getElementById('resultY');
+        const resultTotal = document.getElementById('resultTotal');
+
+        // --- Leaflet Map Initialization ---
+        let map;
+        let featureGroup; 
+
+        function initMap() {
+            if (map) return;
+            map = L.map('map').setView([-2.5489, 118.0149], 5);
+
+            // **CHANGE**: Use a different tile layer (CartoDB Positron) for a cleaner look
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+            }).addTo(map);
+
+            featureGroup = L.featureGroup().addTo(map);
+        }
+
+        // --- Calculation Logic ---
+        function calculateDisplacement(lat1, lon1, lat2, lon2) {
+            const R = 6371000; // Earth's radius in meters
+            const lat1Rad = lat1 * Math.PI / 180;
+            const lat2Rad = lat2 * Math.PI / 180;
+            const dLonRad = (lon2 - lon1) * Math.PI / 180;
+            const dLatRad = (lat2 - lat1) * Math.PI / 180;
+            const x = dLonRad * Math.cos((lat1Rad + lat2Rad) / 2) * R;
+            const y = dLatRad * R;
+            const totalDisplacement = Math.sqrt(x*x + y*y);
+            return { x, y, total: totalDisplacement };
+        }
+
+        // --- UI Update and Drawing Logic ---
+        function handleCalculation() {
+            const lat1 = parseFloat(lat1Input.value);
+            const lon1 = parseFloat(lon1Input.value);
+            const lat2 = parseFloat(lat2Input.value);
+            const lon2 = parseFloat(lon2Input.value);
+
+            if (isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2)) {
+                errorMessage.textContent = 'Harap isi semua kolom koordinat dengan angka yang valid.';
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+            errorMessage.classList.add('hidden');
+
+            const displacement = calculateDisplacement(lat1, lon1, lat2, lon2);
+
+            resultX.textContent = displacement.x.toFixed(2);
+            resultY.textContent = displacement.y.toFixed(2);
+            resultTotal.textContent = displacement.total.toFixed(2);
+            resultsContainer.classList.remove('hidden');
+
+            initMap();
+            featureGroup.clearLayers();
+
+            const point1 = [lat1, lon1];
+            const point2 = [lat2, lon2];
+
+            L.marker(point1).addTo(featureGroup).bindPopup(`<b>Posisi Awal</b><br>Lat: ${lat1}, Lon: ${lon1}`).openPopup();
+            L.marker(point2).addTo(featureGroup).bindPopup(`<b>Posisi Akhir</b><br>Lat: ${lat2}, Lon: ${lon2}`);
+
+            const polyline = L.polyline([point1, point2], { color: '#06b6d4', weight: 4 }).addTo(featureGroup);
+
+            // **NEW**: Add distance markers and arrowhead
+            const totalMeters = displacement.total;
+            const patterns = [];
+            const intervalMeters = 1000; // Marker every 1km
+
+            // Add markers for each kilometer
+            for (let i = intervalMeters; i < totalMeters; i += intervalMeters) {
+                const distanceKm = i / 1000;
+                patterns.push({
+                    offset: `${(i / totalMeters) * 100}%`,
+                    repeat: 0,
+                    symbol: L.Symbol.marker({
+                        markerOptions: {
+                            icon: L.divIcon({
+                                className: 'distance-label',
+                                // Format number to use comma like "1,00 km"
+                                html: `${distanceKm.toFixed(2).replace('.', ',')} km`
+                            })
+                        }
+                    })
+                });
+            }
+
+            // Add the final arrowhead
+            patterns.push({
+                offset: '100%',
+                repeat: 0,
+                symbol: L.Symbol.arrowHead({
+                    pixelSize: 15,
+                    pathOptions: {
+                        color: '#06b6d4',
+                        fillOpacity: 1,
+                        weight: 0
+                    }
+                })
+            });
+            
+            // Apply all patterns (markers and arrow) to the line
+            L.polylineDecorator(polyline, { patterns: patterns }).addTo(featureGroup);
+
+            map.fitBounds([point1, point2], { padding: [70, 70] });
+        }
+        
+        // --- Download Logic ---
+        function handleDownload() {
+            const mapElement = document.getElementById('map-wrapper');
+            mapElement.style.boxShadow = 'none';
+
+            html2canvas(mapElement, {
+                useCORS: true,
+                logging: false,
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'peta-perpindahan.jpg';
+                link.href = canvas.toDataURL('image/jpeg', 0.9);
+                link.click();
+                mapElement.style.boxShadow = '';
+            }).catch(err => {
+                console.error("Gagal mengunduh peta:", err);
+                errorMessage.textContent = 'Maaf, terjadi kesalahan saat mencoba mengunduh peta.';
+                errorMessage.classList.remove('hidden');
+                mapElement.style.boxShadow = '';
+            });
+        }
+        
+        // --- Event Listeners ---
+        calculateBtn.addEventListener('click', handleCalculation);
+        downloadBtn.addEventListener('click', handleDownload);
+        
+        window.addEventListener('load', initMap);
+
+    </script>
+</body>
+</html>
